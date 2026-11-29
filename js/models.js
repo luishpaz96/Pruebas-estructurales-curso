@@ -434,22 +434,41 @@ function hp3070(P, color) {
     const wv = new THREE.Mesh(new THREE.PlaneGeometry(.1, .1), new THREE.MeshStandardMaterial({ color: 0xe11b22, roughness: .4 })); wv.position.set(-1.3, 1.78, F - .054); G.add(wv);
     G.add(at(warnTag('⚡', .1), .25, 1.72, F - .054)); }
   // Fixture (cama de agujas) con su placa, puntas y tapa de presión
-  const fx = new THREE.Group(); fx.position.set(0, 2.05, .05);
-  fx.add(rbox(1.6, .14, 1.2, M.charcoal(), .02)); fx.add(at(box(1.45, .03, 1.05, mat(0xe6dcc0)), 0, .085, 0));
+  const fx = new THREE.Group(); fx.position.set(0, 2.12, 0);
+  fx.add(rbox(2.66, .14, 1.8, M.charcoal(), .02)); fx.add(at(sbox(2.5, .03, .03, paint(0xffd200, .4)), 0, .02, .9)); // fixture completo: cubre los 4 módulos fx.add(at(box(1.45, .03, 1.05, mat(0xe6dcc0)), 0, .085, 0));
   [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => fx.add(at(cyl(.03, .03, .12, M.steel(), 12), a * .7, .12, b * .5))); // pernos guía
   const probes = new THREE.Group(); for (let i = 0; i < 70; i++) probes.add(at(cyl(.01, .01, .14, mat(0xd4af37, { metalness: .9, roughness: .2 }), 6), (i % 14 - 6.5) * .095, .15, (Math.floor(i / 14) - 2) * .18));
   fx.add(tag(probes, 'probes')); G.add(tag(fx, 'fixture')); tag(probes, 'probes'); P.fixture = fx; P.probes = probes;
-  const brd = pcb(1.3, .9, 12, 11).g; brd.position.set(0, 2.32, .05); G.add(tag(brd, 'pcb')); P.pcb = brd;
-  const lid = new THREE.Group(); lid.position.set(0, 2.15, -.6);
+  const brd = pcb(1.3, .9, 12, 11).g; brd.position.set(0, 2.39, .05); G.add(tag(brd, 'pcb')); P.pcb = brd;
+  const lid = new THREE.Group(); lid.position.set(0, 2.22, -.6);
   const fr = at(frame(1.6, 1.25, .12, .05, .04, M.alu(), .01), 0, 0, .62); fr.rotation.x = -Math.PI / 2; lid.add(fr); for (let i = 0; i < 6; i++) lid.add(at(box(.03, .05, 1.2, M.charcoal()), -.7 + i * .28, .03, .62));
   lid.add(at(handle(.5, false).rotateX(-Math.PI / 2), 0, .04, 1.2));
   lid.rotation.x = -1.1; G.add(tag(lid, 'door')); P.door = lid;
   { const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.42, 1.02), (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 184; const x = c.getContext('2d'); x.fillStyle = '#e6dcc0'; x.fillRect(0, 0, 256, 184); x.fillStyle = '#8a7a50'; for (let i = 0; i < 260; i++) { x.beginPath(); x.arc(8 + (i * 37) % 240, 8 + (i * 53) % 168, 1.6, 0, 7); x.fill(); } x.strokeStyle = '#6b5a35'; x.lineWidth = 3; x.strokeRect(20, 16, 216, 152); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshStandardMaterial({ map: t, roughness: .7 }); })());
     plate.rotation.x = -Math.PI / 2; plate.position.y = .102; P.fixture.add(plate);
-    [-1, 1].forEach(sd => { const cy = new THREE.Group(); cy.add(cyl(.05, .05, .5, M.steel(), 14)); cy.add(at(cyl(.02, .02, .4, M.chrome(), 8), 0, .4, 0)); cy.rotation.x = -.5; G.add(at(cy, sd * .85, 2.2, -.55)); }); }
+    [-1, 1].forEach(sd => { const cy = new THREE.Group(); cy.add(cyl(.05, .05, .5, M.steel(), 14)); cy.add(at(cyl(.02, .02, .4, M.chrome(), 8), 0, .4, 0)); cy.rotation.x = -.5; G.add(tag(at(cy, sd * .85, 2.27, -.55), 'fixture')); (P.struts = P.struts || []).push(cy); }); }
+  // Superficie de la cabeza que queda a la vista sin fixture (vista superior del manual "Módulos"):
+  // banco 2 a la izquierda (módulos 2 atrás y 3 al frente), banco 1 a la derecha (módulos 0 atrás y 1 al frente),
+  // 11 ranuras por módulo con sus pines de interfaz (78 columnas), junta de vacío, pernos guía y puertos de vacío.
+  { const TOP = 2.01; const tf = new THREE.Group(); const inner = (o, id) => { o.traverse(c => { c.userData.part = id; c.userData.inner = true; }); return o; };
+    tf.add(inner(at(sbox(2.72, .02, 1.86, M.alu()), 0, TOP - .01, 0), 'ict_interface'));
+    const lt = canvasTex('ictTop', 1024, 700, (x, Wc, Hc) => { x.clearRect(0, 0, Wc, Hc); x.fillStyle = '#f2f2f2'; x.font = '700 30px Arial'; x.textAlign = 'center';
+      x.font = '700 22px Arial'; x.fillText('BANK 2', Wc * .27, 24); x.fillText('BANK 1', Wc * .73, 24); x.font = '600 22px Arial'; x.fillStyle = '#ffd200';
+      [['MODULE 2', .27, .468], ['MODULE 0', .73, .468], ['MODULE 3', .27, .532], ['MODULE 1', .73, .532]].forEach(([t, a, b]) => { x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(Wc * a - 64, Hc * b - 13, 128, 24); x.fillStyle = '#ffd200'; x.fillText(t, Wc * a, Hc * b + 7); });
+      x.fillStyle = '#f2f2f2'; x.font = '600 16px Arial'; x.fillText('▼ THIS SIDE TOWARD OPERATOR ▼', Wc / 2, Hc - 6); x.strokeStyle = '#ffd200'; x.lineWidth = 6;
+      [[14, 14, 1, 1], [Wc - 14, 14, -1, 1], [14, Hc - 14, 1, -1], [Wc - 14, Hc - 14, -1, -1]].forEach(([a, b, sx, sy]) => { x.beginPath(); x.moveTo(a + sx * 60, b); x.lineTo(a, b); x.lineTo(a, b + sy * 60); x.stroke(); }); }, [1, 1], true);
+    const lp = new THREE.Mesh(new THREE.PlaneGeometry(2.66, 1.8), new THREE.MeshStandardMaterial({ map: lt, transparent: true, roughness: .6, polygonOffset: true, polygonOffsetFactor: -2 })); lp.rotation.x = -Math.PI / 2; lp.position.y = TOP + .024; tf.add(inner(lp, 'ict_interface'));
+    const pt = canvasTex('ictPins', 1024, 32, (x, Wc, Hc) => { x.fillStyle = '#111'; x.fillRect(0, 0, Wc, Hc); for (let r = 0; r < 2; r++) for (let i = 0; i < 78; i++) { const g = x.createRadialGradient(8 + i * 13.1, 9 + r * 14, 1, 8 + i * 13.1, 9 + r * 14, 5); g.addColorStop(0, '#fff2b0'); g.addColorStop(.5, '#d4af37'); g.addColorStop(1, '#5a4410'); x.fillStyle = g; x.beginPath(); x.arc(8 + i * 13.1, 9 + r * 14, 4.6, 0, 7); x.fill(); } }, [1, 1], true);
+    const stripTop = new THREE.MeshStandardMaterial({ map: pt, roughness: .35, metalness: .6 });
+    for (let m = 0; m < 4; m++) { const bx = m < 2 ? .64 : -.64, back = m % 2 === 0;
+      for (let k = 0; k < 11; k++) { const z = (back ? -1 : 1) * (.83 - k * .072); const st = new THREE.Mesh(new THREE.BoxGeometry(1.15, .022, .046), [M.plastic(), M.plastic(), stripTop, M.plastic(), M.plastic(), M.plastic()]); st.position.set(bx, TOP + .011, z); st.userData.slot = { module: m, slot: k + 1 }; tf.add(inner(st, 'ict_interface')); } }
+    const gk = frame(2.66, 1.8, .045, .06, .012, M.rubber(), .006); gk.rotation.x = -Math.PI / 2; gk.position.y = TOP; tf.add(inner(gk, 'ict_gasket'));
+    [[-1.24, .8], [1.24, -.8]].forEach(([x, z]) => { const tp = new THREE.Group(); tp.add(cyl(.035, .035, .02, M.steel(), 16)); tp.add(at(cyl(.022, .022, .12, M.chrome(), 16), 0, .07, 0)); tp.add(at(new THREE.Mesh(new THREE.SphereGeometry(.022, 12, 8), M.chrome()), 0, .13, 0)); tp.position.set(x, TOP, z); tf.add(inner(tp, 'ict_tooling')); });
+    [[0, -.6], [0, .6], [-1.28, 0], [1.28, 0]].forEach(([x, z]) => { const vp = new THREE.Group(); vp.add(cyl(.05, .05, .012, M.rubber(), 20)); vp.add(at(cyl(.028, .028, .014, mat(0x050505), 16), 0, .002, 0)); vp.position.set(x, TOP + .002, z); tf.add(inner(vp, 'ict_vacport')); });
+    G.add(tf); P.topField = tf; }
   const es = estop(.9); es.position.set(1.1, 1.66, F - .05); G.add(tag(es, 'emergency_stop')); P.emergency_stop = es; P.mush = es.userData.mush;
   const il = at(sbox(.1, .07, .05, paint(0xffd200, .35)), .9, 1.99, F - .02); G.add(tag(il, 'interlock')); P.interlock = il;
-  const cal = at(box(.35, .04, .25, M.steel()), W / 2 - .5, 2.0, .7); G.add(tag(cal, 'calibration_target')); P.calibration_target = cal;
+  const cal = at(box(.3, .22, .04, M.steel()), -1.15, 1.2, F - .08); G.add(tag(cal, 'calibration_target')); P.calibration_target = cal;
   // Gabinete de aire, vacío y alimentación (izquierda, fijo)
   { const L = new THREE.Group(); L.add(at(rbox(1.15, 2.8, 1.75, M.cream(), .04), 0, 1.5, 0)); L.add(at(rbox(1.17, .1, 1.77, M.black(), .02), 0, .14, 0));
     L.add(at(seam(2.4), 0, 1.5, .88)); L.add(at(handle(.4), .45, 1.7, .88)); L.add(at(louvers(.8, .5), 0, .55, .885)); L.add(at(screws(1.1, 2.7), 0, 1.5, .885));

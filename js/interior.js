@@ -26,7 +26,10 @@ export const INNER = {
   rot_button: { name: 'Botón de giro (parte trasera)', desc: 'Gira la cabeza (testhead) a la posición de servicio para llegar a las tarjetas, y la regresa a la posición de prueba.', check: 'Antes de girar: fixture retirado, cabeza apagada y nadie con las manos cerca.' },
   ict_psu: { name: 'Fuentes del testhead', desc: 'Alimentan los módulos y las fuentes DUT que energizan la tarjeta en las pruebas con poder.', check: 'Voltajes en rango y ventiladores funcionando.' },
   ict_valve: { name: 'Válvulas de vacío', desc: 'Abren y cierran el vacío que jala la tarjeta contra las agujas del fixture.', check: 'Sin fugas (escuchar silbido); sellos del fixture en buen estado.' },
-  ict_interface: { name: 'Interfaz con el fixture (pines del testhead)', desc: 'Los resortes que conectan las tarjetas de pines con la parte baja del fixture.', check: 'Limpios y sin pines hundidos; una mala conexión aquí causa fallas de contacto en muchos nodos.' },
+  ict_gasket: { name: 'Junta de vacío del testhead', desc: 'Hule perimetral sobre el que asienta el fixture. Al activar el vacío con el pedal, sella y el fixture queda jalado contra los pines de interfaz.', check: 'Sin cortes, aplastamientos ni basura; límpiala con alcohol isopropílico. Una fuga aquí impide enclavar el fixture.' },
+  ict_tooling: { name: 'Pernos guía (alineación del fixture)', desc: 'Dos pernos en esquinas opuestas que entran en los bujes del fixture: lo centran para que cada pin de interfaz caiga en su lugar (Bank-Row-Column).', check: 'Rectos, firmes y sin desgaste; un perno flojo desalinea todo el fixture.' },
+  ict_vacport: { name: 'Puerto de vacío', desc: 'Por aquí la cabeza succiona el aire bajo el fixture cuando el pedal activa las válvulas de vacío (manejadas por la system card a 24 V).', check: 'Limpio y sin obstrucciones; con el fixture puesto, el vacuómetro debe llegar al valor de operación.' },
+  ict_interface: { name: 'Pines de interfaz del testhead (dónde va el fixture)', desc: 'Sobre esta placa asienta el fixture. Cada fila de pines dorados es una ranura: 2 bancos × 2 módulos × 11 ranuras. Banco 2 a la izquierda (módulos 2 atrás y 3 al frente), banco 1 a la derecha (módulos 0 atrás y 1 al frente); la ranura 1 (ASRU) va en la orilla y la 6 es la control card. Cada pin se ubica por Bank-Row-Column (BRC).', desc: 'Los resortes que conectan las tarjetas de pines con la parte baja del fixture.', check: 'Limpios y sin pines hundidos; una mala conexión aquí causa fallas de contacto en muchos nodos.' },
 };
 
 const tagI = (o, id) => { o.traverse(c => { c.userData.part = id; c.userData.inner = true; }); return o; };
@@ -82,25 +85,27 @@ function ictInterior(G, dims, cards) {
   const { W, D } = dims;
   electronics(G, -.8, .5, -.4, .7, .35, .7, 'ict_psu', 0x8d949b); electronics(G, .1, .5, -.4, .7, .35, .7, 'ict_psu', 0x8d949b);
   const v = new THREE.Group(); for (let i = 0; i < 3; i++) { v.add(at(box(.12, .12, .12, mat(0x3d8bff)), i * .18, 0, 0)); v.add(at(cyl(.025, .025, .2, mat(0xaab1b8, { metalness: .9 }), 8), i * .18, .15, 0)); } v.position.set(.9, .55, .3); G.add(tagI(v, 'ict_valve'));
-  const ifc = new THREE.Group(); const pinM = mat(0xd4af37, { metalness: .9, roughness: .2 }); for (let i = 0; i < 44; i++) ifc.add(at(cyl(.008, .008, .06, pinM, 5), -1.2 + (i % 44) * (2.4 / 43), 0, 0)); [-0.25, .25].forEach(z => { const r = ifc.clone(); r.position.z = z; ifc.add(r); }); ifc.position.set(0, 1.9, .05); G.add(tagI(ifc, 'ict_interface'));
-  // Jaula de tarjetas: 4 módulos × (control, ASRU, 9 tarjetas de pines), se sacan hacia arriba
-  const cage = new THREE.Group(); cage.add(at(box(2.5, .05, 1.3, mat(0x555c63, { metalness: .6 })), 0, .72, 0));
+  // Jaula de tarjetas con la distribución real (vista superior del manual): banco 2 a la izquierda (módulos 2 y 3),
+  // banco 1 a la derecha (módulos 0 y 1); ranura 1 (ASRU) en la orilla, 6 = control, el resto pin cards.
+  // Cada tarjeta queda justo debajo de su fila de pines de interfaz y se saca hacia arriba (hacia el operador con la cabeza girada).
+  const cage = new THREE.Group(); const metal = mat(0x777f87, { metalness: .6, roughness: .4 });
+  cage.add(at(box(2.6, .04, 1.75, mat(0x555c63, { metalness: .6 })), 0, .74, 0));
+  [-1.24, -.04, .04, 1.24].forEach(x => cage.add(at(box(.02, .95, 1.72, metal), x, 1.2, 0)));
+  cage.add(at(box(2.5, .95, .02, metal), 0, 1.2, 0));
   for (let m = 0; m < 4; m++) {
-    const mx = -1.2 + m * .6 + .03;
-    cage.add(at(box(.02, .95, 1.3, mat(0x777f87, { metalness: .6 })), mx - .03, 1.2, 0));
+    const bx = m < 2 ? .64 : -.64, back = m % 2 === 0;
     for (let k = 0; k < 11; k++) {
       const slot = k + 1, kind = slot === 1 ? 'ict_asru' : slot === 6 ? 'ict_control' : 'ict_pin'; const pinN = slot < 6 ? slot - 1 : slot - 2;
       const tex = cardTex(kind, m * 11 + k + 1, kind === 'ict_pin' ? `PIN CARD ${pinN} · M${m}` : kind === 'ict_asru' ? `ASRU · M${m}` : `CONTROL XTP · M${m}`);
-      const card = new THREE.Mesh(new THREE.BoxGeometry(.018, .85, 1.2), [mat(0x1f6b3a), mat(0x1f6b3a), mat(0x222), mat(0x222), new THREE.MeshStandardMaterial({ map: tex }), new THREE.MeshStandardMaterial({ map: tex })]);
-      card.material[0] = card.material[1] = new THREE.MeshStandardMaterial({ map: tex }); card.material[4] = card.material[5] = mat(0x111);
+      const card = new THREE.Mesh(new THREE.BoxGeometry(.018, .85, 1.12), [new THREE.MeshStandardMaterial({ map: tex }), new THREE.MeshStandardMaterial({ map: tex }), mat(0x222), mat(0x222), mat(0x111), mat(0x111)]);
       const g = new THREE.Group(); g.add(card); g.add(at(box(.03, .08, .12, mat(0xd62828)), 0, .46, .5)); // jaladera
-      g.position.set(mx + .02 + k * .05, 1.2, 0); g.userData.home = 1.2; g.userData.out = false;
-      g.userData.info = { kind, module: m, slot, tex, label: kind === 'ict_control' ? `Control card · módulo ${m}` : kind === 'ict_asru' ? `ASRU · módulo ${m}` : `Pin card ${pinN} · módulo ${m}` };
+      g.rotation.y = Math.PI / 2; g.position.set(bx, 1.2, (back ? -1 : 1) * (.83 - k * .072)); g.userData.home = 1.2; g.userData.out = false;
+      g.userData.info = { kind, module: m, slot, tex, label: kind === 'ict_control' ? `Control card · módulo ${m} · ranura 6` : kind === 'ict_asru' ? `ASRU · módulo ${m} · ranura 1` : `Pin card ${pinN} · módulo ${m} · ranura ${slot}` };
       tagI(g, kind); g.traverse(c => { c.userData.card = g; }); cage.add(g); cards.push(g);
     }
   }
-  // System card a un lado de la jaula
-  { const t = cardTex('ict_control', 0, 'SYSTEM CARD'); const sc = new THREE.Mesh(new THREE.BoxGeometry(.018, .7, 1.0), [new THREE.MeshStandardMaterial({ map: t }), new THREE.MeshStandardMaterial({ map: t }), mat(0x222), mat(0x222), mat(0x111), mat(0x111)]); sc.position.set(1.28, 1.15, 0); cage.add(tagI(sc, 'ict_system')); }
+  // System card en el espacio central entre bancos
+  { const t = cardTex('ict_control', 0, 'SYSTEM CARD'); const sc = new THREE.Mesh(new THREE.BoxGeometry(.018, .7, 1.0), [new THREE.MeshStandardMaterial({ map: t }), new THREE.MeshStandardMaterial({ map: t }), mat(0x222), mat(0x222), mat(0x111), mat(0x111)]); sc.position.set(0, 1.15, .35); cage.add(tagI(sc, 'ict_system')); }
   G.add(cage);
 }
 

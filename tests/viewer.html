@@ -6,6 +6,8 @@ import { buildReal } from '/app/js/models.js';
 const q = new URLSearchParams(location.search); const kind = q.get('m') || 'zenith';
 const st = createStage(document.getElementById('v'), { cam: (q.get('cam') || '7,4.5,8').split(',').map(Number), target: [0, 1.6, 0] });
 const m = buildReal(kind, '#3d8bff'); st.scene.add(m.group);
+if (q.get('hide')) q.get('hide').split(',').forEach(k => { [].concat(m.parts[k] || []).forEach(o => o.visible = false); });
+window.__m = m;
 if (q.get('rot')) m.group.rotation.y = +q.get('rot');
 window.__ready = true;
 </script></body></html>

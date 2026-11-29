@@ -36,7 +36,7 @@ export function runMaintenance(root, proc, onExit, onResult) {
   const pB = root.querySelector('#mxPedal'), fB = root.querySelector('#mxFix'), rB = root.querySelector('#mxRot');
   const ICT = { fx: 'locked' };
   const say = (t, html, bad) => { info.hidden = false; info.innerHTML = `<div class="row"><b>${esc(t)}</b><span class="sp"></span><button class="btn ghost" id="mxIx">✕</button></div>${html}`; info.querySelector('#mxIx').onclick = () => { info.hidden = true; }; sfx(bad ? 'bad' : 'step'); };
-  const fxParts = ['fixture', 'door', 'pcb', 'probes'].map(k => m.parts[k]).filter(Boolean);
+  const fxParts = ['fixture', 'door', 'pcb', 'probes'].map(k => m.parts[k]).filter(Boolean).concat(m.parts.struts || []);
   const fxHome = m.parts.fixture ? m.parts.fixture.position.y : 0;
   function ictUI() {
     const rs = inner.rotState();
