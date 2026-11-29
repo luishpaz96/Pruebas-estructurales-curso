@@ -149,3 +149,12 @@ NODE_PATH=$(npm root -g) node tests/smoke.js mobile   # móvil 390x844
 ## Fuentes
 
 El contenido se basa en el curso `Curso_Tecnico_Pruebas_Estructurales` y en los manuales del proyecto (ViTrox V510/V810, Koh Young AOI/SPI, Keysight HP3070). La tarjeta PRACTICA-01 es un diseño de práctica generado por `tools/gen_board.py`; sus archivos abren en cualquier visor Gerber.
+
+## Celular (iPhone/Android) y sin internet
+
+La app es una PWA: `manifest.webmanifest`, íconos en `icons/`, fuentes locales en `fonts/` y `sw.js`, que descarga todos los archivos para usarla sin conexión.
+
+- Para publicarla: en GitHub, Settings > Pages > Source "Deploy from a branch", rama `main`, carpeta `/ (root)`. Queda en https://luishpaz96.github.io/pruebas-estructurales-curso/
+- En el iPhone: abre la dirección en Safari, toca Compartir y luego **Agregar a pantalla de inicio**. Abre el ícono una vez con internet; después funciona en modo avión.
+- En el juego, en pantalla táctil: joystick abajo a la izquierda para caminar, botón **Acción** abajo a la derecha, arrastra para girar la cámara y pellizca para acercar.
+- Después de cambiar cualquier archivo corre `node tools/build-sw.js` para que los celulares descarguen la versión nueva.

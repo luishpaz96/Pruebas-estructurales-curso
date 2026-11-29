@@ -27,7 +27,7 @@ const routes = {
 function route() {
   disposeAll(); window.__settings = state().settings;
   const h = (location.hash || '#inicio').slice(1);
-  const [base, ...rest] = h.split('-'); const arg = rest.join('-');
+  const [base, ...rest] = h.split('-'); const arg = rest.join('-'); document.body.dataset.route = base;
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + base));
   view.innerHTML = '';
   if (base === 'modulo') moduleView(arg);
@@ -40,6 +40,25 @@ function route() {
   hud(); view.focus({ preventScroll: true }); scrollTo(0, 0);
 }
 addEventListener('hashchange', route);
+
+// ---------- App instalable y sin internet (service worker) ----------
+const OFF = { st: 'none', ver: '', text() { return { none: 'Este modo no está disponible aquí (ábrela desde la dirección web del curso).', loading: 'Descargando la app para usarla sin internet…', ready: `✓ La app está descargada en este dispositivo y funciona sin internet${this.ver ? ' (versión ' + this.ver + ')' : ''}.`, update: 'Hay una versión nueva descargada. Cierra y vuelve a abrir la app para usarla.' }[this.st]; },
+  set(st) { this.st = st; const e = document.getElementById('offSt'); if (e) e.textContent = this.text(); } };
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+document.documentElement.classList.toggle('standalone', !!standalone);
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  addEventListener('load', async () => {
+    try {
+      const had = !!navigator.serviceWorker.controller; OFF.set(had ? 'ready' : 'loading');
+      const reg = await navigator.serviceWorker.register('sw.js');
+      const ask = () => navigator.serviceWorker.controller?.postMessage('version');
+      navigator.serviceWorker.addEventListener('message', e => { if (e.data?.version) { OFF.ver = e.data.version.slice(0, 6); OFF.set(OFF.st === 'update' ? 'update' : 'ready'); } });
+      navigator.serviceWorker.addEventListener('controllerchange', () => { ask(); if (!had) toast('Listo: la app quedó descargada. Ya puedes usarla sin internet.'); });
+      reg.addEventListener('updatefound', () => { const w = reg.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed' && had) { OFF.set('update'); w.postMessage('skip'); toast('Se descargó una versión nueva del curso. Se usará la próxima vez que abras la app.'); } }); });
+      await navigator.serviceWorker.ready; ask(); if (!had) setTimeout(ask, 1500);
+    } catch (e) { OFF.set('none'); }
+  });
+}
 const go = h => { if (location.hash === '#' + h) route(); else location.hash = h; };
 
 // ---------- Inicio ----------
@@ -196,6 +215,10 @@ function settings() {
     <p class="mut">Tu progreso se guarda en este navegador. Si lo borras o cambias de equipo empiezas de cero.</p>
     <div class="row"><button class="btn" id="exp">Copiar mi progreso</button><button class="btn" id="imp">Pegar progreso</button><span class="sp"></span><button class="btn" id="rst" style="border-color:var(--bad)">Reiniciar progreso</button></div>
     <textarea id="ta" hidden style="width:100%;min-height:120px;margin-top:10px;background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:8px;font:14px monospace"></textarea></div>
+    <div class="card" style="max-width:640px;margin-top:16px" id="offCard"><h3>Celular y sin internet</h3>
+      <p id="offSt" class="mut">${OFF.text()}</p>
+      <ol class="mut" style="padding-left:20px;margin:0 0 8px"><li>Abre esta página en <b>Safari</b> en el iPhone (en Android, en Chrome).</li><li>Toca <b>Compartir</b> (el cuadro con flecha) y luego <b>Agregar a pantalla de inicio</b>.</li><li>Abre la app desde el ícono <b>Academia</b> una vez con internet: se descarga completa. Después funciona en modo avión.</li></ol>
+      <p class="mut" style="margin:0">El progreso de la app instalada se guarda aparte del de Safari. Para pasarlo usa «Copiar mi progreso» y «Pegar progreso».</p></div>
     <div class="card" style="max-width:640px;margin-top:16px"><h3>Contenido cargado</h3><p class="mut">${C.machines.length} máquinas · ${C.modules.length} módulos · ${C.modules.reduce((a, m) => a + (m.lessons || []).length, 0)} lecciones · ${C.modules.reduce((a, m) => a + (m.exam || []).length, 0) + (C.finalExam.questions || []).length} preguntas · ${C.maintenance.length} mantenimientos · ${C.practices.length} prácticas · ${(C.boards || []).length} tarjeta(s) Gerber</p></div>`;
   const sv = () => { window.__settings = S.settings; save(); };
   view.querySelector('#snd').onchange = e => { S.settings.sound = e.target.checked; sv(); };

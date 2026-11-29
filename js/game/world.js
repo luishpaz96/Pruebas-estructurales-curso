@@ -75,7 +75,7 @@ export function buildWorld(st) {
   const S = st.scene; const updaters = []; const colliders = []; const stations = {};
   st.floor.visible = false; st.grid.visible = false;
   S.fog = new THREE.Fog(0x141a20, 55, 120);
-  if (st.sun) { st.sun.position.set(-8, 60, 14); st.sun.intensity = 1.9; st.sun.shadow.mapSize.set(2048, 2048); Object.assign(st.sun.shadow.camera, { left: -55, right: 55, top: 35, bottom: -35, near: 1, far: 120 }); st.sun.shadow.camera.updateProjectionMatrix(); st.sun.shadow.bias = -.0008; st.sun.shadow.normalBias = .05; }
+  if (st.sun) { st.sun.position.set(-8, 60, 14); st.sun.intensity = 1.9; { const q = matchMedia('(pointer:coarse)').matches ? 1024 : 2048; st.sun.shadow.mapSize.set(q, q); } Object.assign(st.sun.shadow.camera, { left: -55, right: 55, top: 35, bottom: -35, near: 1, far: 120 }); st.sun.shadow.camera.updateProjectionMatrix(); st.sun.shadow.bias = -.0008; st.sun.shadow.normalBias = .05; }
   st.scene.environmentIntensity = .75;
   // Piso epóxico, pasillos amarillos y zona ESD
   const ft = (() => { const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); x.fillStyle = '#6b7872'; x.fillRect(0, 0, 512, 512);

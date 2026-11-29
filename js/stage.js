@@ -8,7 +8,7 @@ export function disposeAll() { active.forEach(s => s.dispose()); active = []; }
 
 export function createStage(el, { cam = [6, 5, 8], target = [0, 0.6, 0], fov = 45, bg = null } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  const MOBILE = matchMedia('(pointer:coarse)').matches; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, MOBILE ? 1.5 : 2)); // en celular se limita para que no se caliente
   renderer.shadowMap.enabled = true;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -22,7 +22,7 @@ export function createStage(el, { cam = [6, 5, 8], target = [0, 0.6, 0], fov = 4
   controls.target.set(...target); controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.49; controls.minDistance = 1.5; controls.maxDistance = 30;
   scene.add(new THREE.HemisphereLight(0xdfe9f5, 0x20262c, .55));
   const sun = new THREE.DirectionalLight(0xfff3e4, 2.1); sun.position.set(5, 10, 6); sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 3; sun.shadow.bias = -.0004; sun.shadow.normalBias = .02;
+  sun.shadow.mapSize.set(matchMedia('(pointer:coarse)').matches ? 1024 : 2048, matchMedia('(pointer:coarse)').matches ? 1024 : 2048); sun.shadow.radius = 3; sun.shadow.bias = -.0004; sun.shadow.normalBias = .02;
   const fill = new THREE.DirectionalLight(0xcfe0ff, .55); fill.position.set(-6, 4, 3); scene.add(fill); Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10 });
   scene.add(sun);
   const floor = new THREE.Mesh(new THREE.CircleGeometry(16, 48), new THREE.MeshStandardMaterial({ color: 0x262d34, roughness: .7, metalness: .05 }));

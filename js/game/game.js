@@ -28,7 +28,7 @@ export function gameScreen(view) {
   view.innerHTML = `<div class="game" id="game"><div class="stage gstage" id="gStage"><div class="cap" style="display:none"></div></div>
     <div class="ghud" id="gHud"></div><div class="gtasks" id="gTasks"></div><canvas class="gmap" id="gMap" width="220" height="120"></canvas>
     <div class="gind" id="gInd"></div><div class="galerts" id="gAlerts"></div><div class="gvig" id="gVig"></div><div class="gprompt" id="gPrompt" hidden></div><div class="gdlg" id="gDlg" hidden></div>
-    <div class="gmob" id="gMob"><button class="btn" id="gAct">Acción</button></div>
+    <div class="gmob" id="gMob"><button class="btn" id="gAct">Acción</button></div><div class="gjoy" id="gJoy" aria-label="Mover al personaje"><i></i></div>
     <div class="gov" id="gOv" hidden><div class="gov-in"><div class="row gov-h"><span id="gOvT"></span><span class="sp"></span><button class="btn ghost" id="gOvX">Salir de la tarea</button></div><div id="gOvB"></div></div></div>
     <div class="gtitle" id="gTitle"></div></div>`;
   const $ = s => view.querySelector(s);
@@ -61,6 +61,16 @@ export function gameScreen(view) {
   const keys = {}; let target = null;
   const kd = e => { if (!$('#game')) return cleanup(); if (e.target.closest?.('input,select,textarea')) return; keys[e.key.toLowerCase()] = true; if (['e', 'enter', ' '].includes(e.key.toLowerCase()) && !R.paused) { e.preventDefault(); interact(); } };
   const ku = e => { keys[e.key.toLowerCase()] = false; };
+  // Joystick táctil: arrastra el círculo para caminar (la fuerza del arrastre da la velocidad)
+  const JOY = { x: 0, y: 0, id: null };
+  { const j = view.querySelector('#gJoy'), knob = j.querySelector('i'); const R0 = 46;
+    const mv = ev => { const r = j.getBoundingClientRect(); let dx = ev.clientX - (r.left + r.width / 2), dy = ev.clientY - (r.top + r.height / 2); const d = Math.hypot(dx, dy); if (d > R0) { dx *= R0 / d; dy *= R0 / d; }
+      knob.style.transform = `translate(${dx}px,${dy}px)`; const m = Math.min(1, d / R0); JOY.x = m < .18 ? 0 : dx / R0; JOY.y = m < .18 ? 0 : dy / R0; };
+    const end = ev => { if (ev.pointerId !== JOY.id) return; JOY.id = null; JOY.x = JOY.y = 0; knob.style.transform = ''; j.classList.remove('act'); };
+    j.addEventListener('pointerdown', ev => { ev.preventDefault(); ev.stopPropagation(); JOY.id = ev.pointerId; j.setPointerCapture(ev.pointerId); j.classList.add('act'); mv(ev); initAudio(); });
+    j.addEventListener('pointermove', ev => { if (ev.pointerId === JOY.id) mv(ev); });
+    j.addEventListener('pointerup', end); j.addEventListener('pointercancel', end); }
+  const coarse = matchMedia('(pointer:coarse)').matches; let tasksMin = coarse || innerWidth < 700;
   addEventListener('keydown', kd); addEventListener('keyup', ku);
   function cleanup() { removeEventListener('keydown', kd); removeEventListener('keyup', ku); stopMusic(); }
   addEventListener('hashchange', cleanup, { once: true });
@@ -116,7 +126,7 @@ export function gameScreen(view) {
     const p = player.g.position, c = st.controls;
     if (CAM.mode === 'free') {
       // WASD desplaza la cámara en el plano del piso
-      let mx = 0, mz = 0; if (keys.w || keys.arrowup) mz -= 1; if (keys.s || keys.arrowdown) mz += 1; if (keys.a || keys.arrowleft) mx -= 1; if (keys.d || keys.arrowright) mx += 1;
+      let mx = JOY.x, mz = JOY.y; if (keys.w || keys.arrowup) mz -= 1; if (keys.s || keys.arrowdown) mz += 1; if (keys.a || keys.arrowleft) mx -= 1; if (keys.d || keys.arrowright) mx += 1;
       if (mx || mz) { const f = new THREE.Vector3(); st.camera.getWorldDirection(f); f.y = 0; f.normalize(); const rgt = new THREE.Vector3(-f.z, 0, f.x); const mv = f.multiplyScalar(-mz).add(rgt.multiplyScalar(mx)).multiplyScalar((keys.shift ? 30 : 16) * dt); c.target.add(mv); st.camera.position.add(mv); }
       CAM.look.copy(c.target); return;
     }
@@ -133,14 +143,14 @@ export function gameScreen(view) {
   st.onFrame((t, dt) => {
     const p = player.g.position; let mx = 0, mz = 0;
     if (!R.paused) {
-      if (CAM.mode !== 'free') { let ix = 0, iz = 0; if (keys.w || keys.arrowup) iz -= 1; if (keys.s || keys.arrowdown) iz += 1; if (keys.a || keys.arrowleft) ix -= 1; if (keys.d || keys.arrowright) ix += 1;
+      if (CAM.mode !== 'free') { let ix = JOY.x, iz = JOY.y; if (keys.w || keys.arrowup) iz -= 1; if (keys.s || keys.arrowdown) iz += 1; if (keys.a || keys.arrowleft) ix -= 1; if (keys.d || keys.arrowright) ix += 1;
         const yw = CAM.yaw; mx = ix * Math.cos(yw) + iz * Math.sin(yw); mz = -ix * Math.sin(yw) + iz * Math.cos(yw); }
       if (mx || mz) target = null;
       if (target) { const d = target.clone().sub(p); d.y = 0; if (d.length() < .3) target = null; else { mx = d.x; mz = d.z; } }
     }
     const len = Math.hypot(mx, mz), moving = len > 0;
     if (moving) {
-      const sp = (keys.shift ? 11 : 7.5) * dt; const nx = p.x + mx / len * sp, nz = p.z + mz / len * sp;
+      const sp = (keys.shift ? 11 : 7.5) * dt * (JOY.id !== null ? Math.max(.35, Math.min(1, Math.hypot(JOY.x, JOY.y))) : 1); const nx = p.x + mx / len * sp, nz = p.z + mz / len * sp;
       const blocked = (x, z) => x < -52 || x > 52 || z < -25 || z > 27 || W.colliders.some(c => x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1);
       if (!blocked(nx, p.z)) p.x = nx; else target = null; if (!blocked(p.x, nz)) p.z = nz; else target = null;
       player.g.rotation.y = Math.atan2(mx, mz);
@@ -343,8 +353,9 @@ export function gameScreen(view) {
       ${R.lineStop ? `<div class="gh-stop">LÍNEA PARADA · ${esc(R.stopReason)}</div>` : ''}`;
     $('#gMus').onclick = () => setMusic(!audioState().musicOn); $('#gSfx').onclick = () => setSfx(!audioState().sfxOn); $('#gPause').onclick = () => titleScreen(true);
     const m = R.mission;
-    $('#gTasks').innerHTML = R.freeplay ? `<b>Turno libre</b><p>Mantén la línea corriendo: atiende alarmas y colas de NG.</p>` :
-      `<b>Tareas del día</b><ol>${R.day.missions.map((x, i) => `<li class="${i < R.mi ? 'done' : i === R.mi ? 'cur' : ''}">${esc(x.title)}${i === R.mi ? `<small>${esc(STN_NAMES[x.station] || '')}${x.type === 'tour' ? ` · ${R.toured.size}/${x.stations.length}` : ''}</small>` : ''}</li>`).join('')}</ol>${R.incidents.map(i => `<div class="ginc">⚠ ${esc(i.title)}</div>`).join('')}`;
+    const tb = $('#gTasks'); tb.classList.toggle('min', tasksMin); tb.onclick = ev => { if (!ev.target.closest('.gtog')) return; tasksMin = !tasksMin; tb.classList.toggle('min', tasksMin); ev.target.textContent = tasksMin ? 'ver todas' : 'ocultar'; };
+    tb.innerHTML = R.freeplay ? `<b>Turno libre</b><p>Mantén la línea corriendo: atiende alarmas y colas de NG.</p>` :
+      `<b>Tareas del día</b><button class="gtog">${tasksMin ? 'ver todas' : 'ocultar'}</button><ol>${R.day.missions.map((x, i) => `<li class="${i < R.mi ? 'done' : i === R.mi ? 'cur' : ''}">${esc(x.title)}${i === R.mi ? `<small>${esc(STN_NAMES[x.station] || '')}${x.type === 'tour' ? ` · ${R.toured.size}/${x.stations.length}` : ''}</small>` : ''}</li>`).join('')}</ol>${R.incidents.map(i => `<div class="ginc">⚠ ${esc(i.title)}</div>`).join('')}`;
   }
   function drawMap() {
     const c = $('#gMap'); if (!c) return; const x = c.getContext('2d'); const sx = v => (v + 50) / 104 * c.width, sz = v => (v + 24) / 52 * c.height;
